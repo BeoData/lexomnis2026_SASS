@@ -61,6 +61,10 @@ class TenantRegistrationWebTest extends TestCase
             'name' => 'Test User',
             'role' => 'client',
         ]);
+
+        Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/api/public/tenants/register')
+            && filter_var($request['success_url'], FILTER_VALIDATE_URL) !== false
+            && ! str_contains($request['success_url'], '{CHECKOUT_SESSION_ID}'));
     }
 
     /**

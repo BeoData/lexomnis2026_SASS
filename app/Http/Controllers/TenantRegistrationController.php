@@ -155,11 +155,6 @@ class TenantRegistrationController extends Controller
         $validated['timezone'] = $validated['timezone'] ?? 'Europe/Belgrade';
         $validated['currency'] = $validated['currency'] ?? 'RSD';
 
-        // Ensure Stripe returns the checkout session ID so we can confirm payment when the user lands back on the SaaS success page.
-        if (($validated['registration_type'] ?? '') === 'paid' && ($validated['payment_method'] ?? '') === 'stripe') {
-            $validated['success_url'] = route('tenant.register.success').'?session_id={CHECKOUT_SESSION_ID}';
-        }
-
         try {
             // Call public API endpoint
             $baseUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
