@@ -59,14 +59,14 @@ STRIPE_SECRET=sk_test_...  # Secret key (starts with sk_)
 
 1. In Stripe Dashboard, go to Developers > Webhooks
 2. Click "Add endpoint"
-3. Set endpoint URL: `https://your-domain.com/api/webhooks/stripe`
+3. Set the endpoint URL to `https://your-core-domain.com/api/webhooks/stripe` on the LexOmnisC application.
 4. Select events to listen to:
    - `checkout.session.completed`
    - `payment_intent.succeeded`
    - `invoice.payment_succeeded`
    - `invoice.payment_failed`
    - `customer.subscription.deleted`
-5. Copy the webhook signing secret and add to `.env`:
+5. Copy the webhook signing secret and add it to the LexOmnisC `.env` file:
    ```env
    STRIPE_WEBHOOK_SECRET=whsec_...
    ```

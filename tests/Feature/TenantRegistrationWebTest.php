@@ -264,6 +264,8 @@ class TenantRegistrationWebTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('TenantRegistration/Register')
                 ->has('countries', 2)
+                ->where('registration_texts.page_title', 'Choose your LexOmnis plan')
+                ->where('registration_texts.page_subtitle', 'Choose from a 7-day free trial, a monthly subscription, and an annual subscription.')
                 ->where('countries.0.value', 'RS')
                 ->where('registration_texts.country_label', 'Firm country')
                 ->where('registration_texts.country_placeholder', 'Select country')
@@ -273,6 +275,26 @@ class TenantRegistrationWebTest extends TestCase
             $request->url(),
             '/api/public/options/countries'
         ));
+    }
+
+    public function test_registration_page_uses_serbian_plan_heading_and_subtitle(): void
+    {
+        Http::fake([
+            '*/api/admin/plans*' => Http::response([
+                'success' => true,
+                'data' => [],
+            ]),
+            '*/api/public/options/countries' => Http::response($this->countriesResponse()),
+        ]);
+
+        $this->app->setLocale('sr');
+
+        $this->get('/register')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('registration_texts.page_title', 'Izaberite svoj LexOmnis plan')
+                ->where('registration_texts.page_subtitle', 'Na raspolaganju su vam besplatan probni period od 7 dana, mesečna pretplata i godišnja pretplata.')
+            );
     }
 
     public function test_country_is_required_validated_against_main_and_has_no_rs_fallback(): void

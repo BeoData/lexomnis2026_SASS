@@ -88,6 +88,12 @@ class TenantRegistrationController extends Controller
             'paypal_enabled' => ! empty(config('services.paypal.client_id')) && ! empty(config('services.paypal.client_secret')),
             'countries' => $countries,
             'registration_texts' => [
+                'page_title' => app()->getLocale() === 'sr'
+                    ? 'Izaberite svoj LexOmnis plan'
+                    : 'Choose your LexOmnis plan',
+                'page_subtitle' => app()->getLocale() === 'sr'
+                    ? 'Na raspolaganju su vam besplatan probni period od 7 dana, mesečna pretplata i godišnja pretplata.'
+                    : 'Choose from a 7-day free trial, a monthly subscription, and an annual subscription.',
                 'country_label' => app()->getLocale() === 'sr'
                     ? 'Država firme'
                     : 'Firm country',

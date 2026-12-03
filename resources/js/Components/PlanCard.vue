@@ -18,10 +18,10 @@
 
         <!-- Save Badge for Yearly -->
         <span
-            v-if="selectedBillingPeriod === 'yearly' && planGroup.yearly?.metadata?.discount_percentage"
+            v-if="selectedBillingPeriod === 'yearly' && annualDiscount > 0"
             class="absolute top-4 right-4 bg-green-100 text-green-800 text-xs px-2 py-1 rounded"
         >
-            Save over {{ planGroup.yearly.metadata.discount_percentage }}%
+            Save {{ annualDiscount }}%
         </span>
 
         <!-- Plan Name -->
@@ -30,10 +30,13 @@
         <!-- Price -->
         <div class="mb-4">
             <div class="text-3xl font-bold text-gray-900">
-                ${{ currentPlan?.price || '0' }}
-                <span class="text-base font-normal text-gray-500">USD</span>
+                {{ formatPrice(currentPlan?.price ?? 0) }}
+                <span class="text-base font-normal text-gray-500">{{ currentPlan?.currency || 'USD' }}</span>
             </div>
-            <div class="text-sm text-gray-500">user / month</div>
+            <div class="text-sm text-gray-500">{{ selectedBillingPeriod === 'yearly' ? 'per year' : 'per month' }}</div>
+            <div v-if="selectedBillingPeriod === 'yearly' && currentPlan" class="text-xs text-gray-500">
+                {{ formatPrice(currentPlan.price / 12) }} per month, billed annually
+            </div>
         </div>
 
         <!-- Tagline -->
@@ -91,6 +94,18 @@ const currentPlan = computed(() => {
         ? props.planGroup.monthly
         : props.planGroup.yearly;
 });
+
+const annualDiscount = computed(() => {
+    const { monthly, yearly } = props.planGroup;
+    if (!monthly || !yearly || monthly.currency !== yearly.currency || Number(monthly.price) <= 0) return 0;
+
+    return Math.round((1 - yearly.price / (12 * monthly.price)) * 100);
+});
+
+const formatPrice = (amount) => new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: currentPlan.value?.currency || 'USD',
+}).format(amount);
 
 const features = computed(() => {
     // Extract features from description or metadata

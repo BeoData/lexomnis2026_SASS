@@ -36,7 +36,7 @@
 
                     <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <label for="price" class="block text-sm font-medium text-gray-700">Price</label>
+                            <label for="price" class="block text-sm font-medium text-gray-700">Total price per billing period</label>
                             <input id="price" name="price" type="number" step="0.01" min="0" value="{{ old('price', $plan['price'] ?? 0) }}" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500 @error('price') border-red-300 @enderror" />
                             @error('price')<div class="mt-1 text-sm text-red-600">{{ $message }}</div>@enderror
                         </div>

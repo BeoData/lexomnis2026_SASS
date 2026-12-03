@@ -46,7 +46,7 @@ class StripeService
                             'name' => $data['plan_name'] ?? 'LexOmnis Subscription',
                             'description' => $data['plan_description'] ?? '',
                         ],
-                        'unit_amount' => (int)($data['amount'] * 100), // Convert to cents
+                        'unit_amount' => (int) round($data['amount'] * 100),
                     ],
                     'quantity' => 1,
                 ]],

@@ -25,10 +25,10 @@
                                 <div class="border-t border-gray-200 pt-4">
                                     <div class="flex justify-between text-lg font-bold text-gray-900">
                                         <span>Total</span>
-                                        <span>€{{ calculateTotal }}</span>
+                                        <span>{{ formattedTotal }}</span>
                                     </div>
                                     <p v-if="billingPeriod === 'yearly'" class="text-sm text-gray-500 mt-1">
-                                        Billed annually (save 10%)
+                                        Charged once per year
                                     </p>
                                 </div>
                             </div>
@@ -185,13 +185,10 @@ const paymentMethods = [
     },
 ];
 
-const calculateTotal = computed(() => {
-    let total = parseFloat(props.plan.price);
-    if (props.billingPeriod === 'yearly') {
-        total = total * 12 * 0.9; // 10% discount
-    }
-    return total.toFixed(2);
-});
+const formattedTotal = computed(() => new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: props.plan.currency || 'USD',
+}).format(props.plan.price));
 
 const processPayment = () => {
     if (!acceptedTerms.value) {

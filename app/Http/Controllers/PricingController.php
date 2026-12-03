@@ -46,9 +46,10 @@ class PricingController extends Controller
                 
                 // Calculate discount percentage for yearly
                 $discountPercentage = null;
-                if ($monthlyArray && $yearlyArray && isset($monthlyArray['price']) && $monthlyArray['price'] > 0) {
+                if ($monthlyArray && $yearlyArray && isset($monthlyArray['currency'], $yearlyArray['currency'])
+                    && $monthlyArray['currency'] === $yearlyArray['currency'] && $monthlyArray['price'] > 0) {
                     $yearlyMonthlyPrice = $yearlyArray['price'] / 12;
-                    $discountPercentage = round((($monthlyArray['price'] - $yearlyMonthlyPrice) / $monthlyArray['price']) * 100);
+                    $discountPercentage = max(0, round((($monthlyArray['price'] - $yearlyMonthlyPrice) / $monthlyArray['price']) * 100));
                 }
                 
                 return [

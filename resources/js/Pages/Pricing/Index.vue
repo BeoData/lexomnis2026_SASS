@@ -37,7 +37,7 @@
                     >
                         Annually
                         <span 
-                            v-if="billingPeriod === 'yearly'"
+                            v-if="billingPeriod === 'yearly' && maxDiscount > 0"
                             class="absolute -top-2 -right-2 bg-green-500 text-white text-xs px-2 py-0.5 rounded-full font-bold"
                         >
                             Save {{ maxDiscount }}%
@@ -76,7 +76,7 @@
                         class="absolute -top-4 right-4 z-10"
                     >
                         <span class="bg-green-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-lg">
-                            Save over {{ planGroup.metadata.discount_percentage }}%
+                            Save {{ planGroup.metadata.discount_percentage }}%
                         </span>
                     </div>
 
@@ -86,17 +86,17 @@
                     </div>
 
                     <!-- Price -->
-                    <div class="text-center mb-6">
+                    <div v-if="currentPlan(planGroup)" class="text-center mb-6">
                         <div class="flex items-baseline justify-center">
                             <span class="text-5xl font-bold text-gray-900">
-                                {{ currencySymbol }}{{ currentPrice(planGroup) }}
+                                {{ formatPrice(planGroup, currentPlan(planGroup).price) }}
                             </span>
                         </div>
                         <div class="text-sm text-gray-600 mt-1">
-                            {{ currencyCode }} / user / {{ billingPeriod === 'monthly' ? 'month' : 'year' }}
+                            {{ currentPlan(planGroup).currency }} / {{ billingPeriod === 'monthly' ? 'month' : 'year' }}
                         </div>
                         <p v-if="billingPeriod === 'yearly' && currentPlan(planGroup)" class="mt-2 text-xs text-gray-500">
-                            {{ currencySymbol }}{{ parseFloat(currentPlan(planGroup).price / 12).toFixed(2) }} per month billed annually
+                            {{ formatPrice(planGroup, currentPlan(planGroup).price / 12) }} per month, billed annually
                         </p>
                     </div>
 
@@ -210,10 +210,10 @@ const currentPlan = (planGroup) => {
         : planGroup.yearly;
 };
 
-const currentPrice = (planGroup) => {
-    const plan = currentPlan(planGroup);
-    return plan ? parseFloat(plan.price).toFixed(2) : '0';
-};
+const formatPrice = (planGroup, price) => new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: currentPlan(planGroup).currency || 'USD',
+}).format(price);
 
 const isPlanAvailableForPeriod = (planGroup) => {
     return !!currentPlan(planGroup);
@@ -241,31 +241,6 @@ const maxDiscount = computed(() => {
         .map(p => p.metadata?.discount_percentage)
         .filter(d => d !== null && d !== undefined);
     return discounts.length > 0 ? Math.max(...discounts) : 0;
-});
-
-const currencySymbol = computed(() => {
-    // Get currency from first plan
-    if (props.groupedPlans && props.groupedPlans.length > 0) {
-        const plan = currentPlan(props.groupedPlans[0]);
-        if (plan && plan.currency) {
-            const currencies = {
-                'USD': '$',
-                'EUR': '€',
-                'GBP': '£',
-                'RSD': 'din',
-            };
-            return currencies[plan.currency] || '$';
-        }
-    }
-    return '$';
-});
-
-const currencyCode = computed(() => {
-    if (props.groupedPlans && props.groupedPlans.length > 0) {
-        const plan = currentPlan(props.groupedPlans[0]);
-        return plan?.currency || 'USD';
-    }
-    return 'USD';
 });
 
 const { route } = useRoute();

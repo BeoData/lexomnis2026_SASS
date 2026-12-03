@@ -39,18 +39,27 @@
                     @php
                     $successStatuses = ['active', 'paid', 'completed', 'succeeded'];
                     $subStatus = $subscription['status'] ?? 'pending';
+                    $currentPeriod = data_get($subscription, 'plan.billing_period');
+                    $latestPayment = collect($invoices)
+                        ->where('billing_period', $currentPeriod)
+                        ->whereIn('status', $successStatuses)
+                        ->sortByDesc('created_at')
+                        ->first();
                 @endphp
                 <span class="badge {{ in_array($subStatus, $successStatuses) ? 'badge-green' : 'badge-yellow' }}">
                     {{ ucfirst($subStatus) }}
                 </span>
-                <p class="text-2xl font-black text-gray-900 mt-2">€{{ $subscription['plan']['price'] ?? 0 }}<span class="text-sm text-gray-400 font-medium">/{{ $subscription['plan']['billing_period'] ?? 'mesec' }}</span></p>
+                <p class="text-2xl font-black text-gray-900 mt-2">{{ $latestPayment['currency'] ?? data_get($subscription, 'plan.currency') }} {{ $latestPayment['amount'] ?? data_get($subscription, 'plan.price', 0) }}<span class="text-sm text-gray-400 font-medium">/{{ $currentPeriod ?? 'mesec' }}</span></p>
+                @if($latestPayment)
+                    <p class="text-xs text-gray-500">Poslednja uplata za ovaj obračunski period</p>
+                @endif
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-6 border-t border-gray-100">
                 <div>
                     <span class="text-xs text-gray-400 font-bold uppercase tracking-widest">Datum Početka</span>
-                    <p class="font-bold text-gray-900 mt-1">{{ isset($subscription['created_at']) ? \Carbon\Carbon::parse($subscription['created_at'])->format('d.m.Y.') : 'N/A' }}</p>
+                    <p class="font-bold text-gray-900 mt-1">{{ isset($subscription['starts_at']) || isset($subscription['created_at']) ? \Carbon\Carbon::parse($subscription['starts_at'] ?? $subscription['created_at'])->format('d.m.Y.') : 'N/A' }}</p>
                 </div>
                 <div>
                     <span class="text-xs text-gray-400 font-bold uppercase tracking-widest">Sledeća Naplata</span>
@@ -63,15 +72,22 @@
             </div>
         </div>
 
-        <!-- Available Upgrades Section -->
-        @if(!empty($plans))
+        @php
+            $scheduledChange = data_get($subscription, 'metadata.scheduled_plan_change');
+        @endphp
+        @if($scheduledChange)
+            <div class="card bg-blue-50 border border-blue-100">
+                <h3 class="font-bold text-gray-900">Zakazan prelazak na {{ $scheduledChange['plan_name'] }}</h3>
+                <p class="text-sm text-gray-700 mt-1">Prva mesečna naplata od {{ number_format((float) $scheduledChange['amount'], 2, ',', '.') }} {{ $scheduledChange['currency'] }} dospeva {{ \Illuminate\Support\Carbon::createFromTimestamp($scheduledChange['starts_at'], config('app.timezone'))->format('d.m.Y.') }} Aktivacija sledi po potvrdi uplate.</p>
+            </div>
+        @elseif(!empty($plans))
         <div class="space-y-4">
             <h3 class="text-lg font-bold text-gray-900">Dostupne Nadogradnje</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 @php
                     $currentPlanId = $subscription['plan']['id'] ?? null;
-                    $currentPlanName = $subscription['plan']['name'] ?? '';
-                    $currentPlanPrice = (float)($subscription['plan']['price'] ?? 0);
+                    $currentPlanKey = $subscription['plan']['plan_key'] ?? null;
+                    $currentPlanSortOrder = (int)($subscription['plan']['sort_order'] ?? 0);
                 @endphp
                 
                 @foreach($plans as $plan)
@@ -79,24 +95,31 @@
                         $planId = $plan['id'] ?? null;
                         $planPrice = (float)($plan['price'] ?? 0);
                         $planName = $plan['name'] ?? '';
+                        $planKey = $plan['plan_key'] ?? null;
+                        $planSortOrder = (int)($plan['sort_order'] ?? 0);
                         
-                        // LOGIC: Hide if it's the SAME plan, OR if it's a Trial/Free plan 
-                        // (Free plans are already picked or not upgrades)
                         $isCurrent = ($planId && $currentPlanId && $planId == $currentPlanId);
+                        $isSameTier = $currentPlanKey && $planKey && $planKey === $currentPlanKey;
+                        $isHigherTier = $currentPlanSortOrder > 0 && $planSortOrder > $currentPlanSortOrder;
                         $isFree = ($planPrice <= 0);
                         $isTrial = (bool)stripos($planName, 'Trial');
+                        $schedule = $subStatus === 'active'
+                            && data_get($subscription, 'plan.billing_period') === 'yearly'
+                            && ($plan['billing_period'] ?? 'monthly') === 'monthly'
+                            && (!empty($subscription['payment_provider_subscription_id'])
+                                || (isset($subscription['ends_at']) && \Illuminate\Support\Carbon::parse($subscription['ends_at'])->isFuture()));
                     @endphp
 
-                    @if(!$isCurrent && !$isFree && !$isTrial && $planPrice >= $currentPlanPrice)
+                    @if(!$isCurrent && !$isSameTier && !$isFree && !$isTrial && $isHigherTier)
                     <div class="card bg-white border border-gray-100 hover:border-blue-200 transition-all flex justify-between items-center group">
                         <div class="flex items-center gap-4">
                             <div class="w-1.5 h-10 bg-gray-200 group-hover:bg-blue-500 rounded-full transition-colors"></div>
                             <div>
                                 <h4 class="font-bold text-gray-900">{{ $planName }}</h4>
-                                <p class="text-xs text-gray-500">€{{ number_format($planPrice, 2) }} / {{ $plan['billing_period'] ?? 'mesec' }}</p>
+                                <p class="text-xs text-gray-500">{{ $plan['currency'] ?? '' }} {{ number_format($planPrice, 2) }} / {{ $plan['billing_period'] ?? 'mesec' }}</p>
                             </div>
                         </div>
-                        <a href="{{ route('checkout', $planId) }}" class="btn-secondary text-sm font-bold bg-blue-50 text-blue-600 border-none hover:bg-blue-600 hover:text-white transition-colors">Izaberi</a>
+                        <a href="{{ route('checkout', $schedule ? ['plan' => $planId, 'schedule' => 1] : $planId) }}" class="btn-secondary text-sm font-bold bg-blue-50 text-blue-600 border-none hover:bg-blue-600 hover:text-white transition-colors">{{ $schedule ? 'Zakaži prelazak' : 'Izaberi' }}</a>
                     </div>
                     @endif
                 @endforeach

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\SubscriptionApiService;
+use App\Models\Setting;
+use App\Support\TenantAppUrl;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -17,12 +19,24 @@ class CheckoutController extends Controller
 
     public function index(Request $request, $plan)
     {
-        $billingPeriod = $request->get('period', 'monthly');
+        if ($request->user()->isClient() && $request->boolean('schedule') && ctype_digit((string) $plan)) {
+            $coreUrl = TenantAppUrl::normalize(Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url'));
+            $url = rtrim($coreUrl, '/').'/plans/schedule/'.$plan;
 
-        // Get plan details
+            return $request->header('X-Inertia') ? Inertia::location($url) : redirect()->away($url);
+        }
+
         $plansResponse = $this->apiService->getPlans();
-        $plans = $plansResponse['success'] ? $plansResponse['data'] : [];
-        $selectedPlan = collect($plans)->firstWhere('id', $plan);
+        $payload = $plansResponse['success'] ? $plansResponse['data'] : [];
+        $plans = collect($payload['data'] ?? $payload);
+        $requestedPlan = $plans->firstWhere('id', $plan);
+        $requestedPeriod = $requestedPlan['billing_period'] ?? 'monthly';
+        $billingPeriod = $request->query('period', $requestedPeriod);
+        $selectedPlan = $requestedPlan;
+
+        if ($requestedPlan && $billingPeriod !== $requestedPeriod) {
+            $selectedPlan = $plans->where('plan_key', $requestedPlan['plan_key'])->firstWhere('billing_period', $billingPeriod);
+        }
 
         if (!$selectedPlan) {
             return redirect()->route('pricing')

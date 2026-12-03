@@ -124,7 +124,7 @@
                         <select v-model="selectedPlanId" class="w-full px-3 py-2 border border-gray-300 rounded-md mb-4">
                             <option value="">Select a plan</option>
                             <option v-for="plan in availablePlans" :key="plan.id" :value="plan.id">
-                                {{ plan.name }} - €{{ plan.price }}/month
+                                {{ plan.name }} – {{ plan.currency }} {{ plan.price }} / {{ plan.billing_period === 'yearly' ? 'year' : 'month' }}
                             </option>
                         </select>
                         <div class="flex space-x-4">
@@ -195,10 +195,14 @@ const showUpgradeModal = ref(false);
 const showCancelModal = ref(false);
 const selectedPlanId = ref('');
 
+const monthlyEquivalent = (plan) => Number(plan.price) / (plan.billing_period === 'yearly' ? 12 : 1);
+
 const availablePlans = computed(() => {
     if (!props.subscription || !props.plans) return [];
-    const currentPrice = props.subscription.plan?.price || 0;
-    return props.plans.filter(plan => plan.price > currentPrice);
+    const currentPlan = props.subscription.plan;
+    if (!currentPlan) return [];
+
+    return props.plans.filter(plan => plan.plan_key !== currentPlan.plan_key && monthlyEquivalent(plan) > monthlyEquivalent(currentPlan));
 });
 
 const getStatusColor = (status) => {
