@@ -151,7 +151,13 @@
                             @php
                                 $invStatus = $invoice['status'] ?? 'pending';
                                 $isPaid = in_array(strtolower($invStatus), $paidStatuses);
-                                $receiptUrl = $invoice['invoice_pdf'] ?? $invoice['receipt_url'] ?? $invoice['stripe_invoice_pdf'] ?? null;
+                                $receiptUrl = $invoice['invoice_pdf']
+                                    ?? $invoice['hosted_invoice_url']
+                                    ?? $invoice['receipt_url']
+                                    ?? $invoice['stripe_invoice_pdf']
+                                    ?? data_get($invoice, 'payment_provider_response.invoice_pdf')
+                                    ?? data_get($invoice, 'payment_provider_response.hosted_invoice_url')
+                                    ?? data_get($invoice, 'payment_provider_response.receipt_url');
                                 $description = $invoice['description']
                                     ?? ($invoice['plan']['name'] ?? null)
                                     ?? 'Pretplata';
@@ -174,7 +180,7 @@
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                             </svg>
-                                            PDF
+                                            {{ !empty($invoice['invoice_pdf']) ? 'PDF' : 'Faktura' }}
                                         </a>
                                     @else
                                         <span class="text-xs text-gray-400">—</span>

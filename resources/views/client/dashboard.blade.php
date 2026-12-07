@@ -49,6 +49,13 @@
         </div>
         
         @if($subscription)
+            @php
+                $latestPayment = collect($invoices ?? [])->firstWhere('status', 'completed')
+                    ?? collect($invoices ?? [])->first();
+                $displayCurrency = $latestPayment['currency']
+                    ?? data_get($subscription, 'plan.currency')
+                    ?? 'EUR';
+            @endphp
             <div class="mb-4">
                 <div class="flex items-center justify-between">
                     <span class="text-xl font-bold text-gray-900">{{ $subscription['plan']['name'] ?? 'Pretplata' }}</span>
@@ -58,7 +65,7 @@
                 </div>
                 <p class="text-sm text-gray-600 mt-1">
                     @if(isset($subscription['plan']['price']))
-                        Cena: €{{ $subscription['plan']['price'] }} / {{ $subscription['plan']['billing_period'] ?? 'mesec' }}
+                        Cena: {{ $displayCurrency }}{{ $subscription['plan']['price'] }} / {{ $subscription['plan']['billing_period'] ?? 'mesec' }}
                     @else
                         Podaci se osvežavaju...
                     @endif
