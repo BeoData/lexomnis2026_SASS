@@ -85,4 +85,31 @@ class SettingsCrudTest extends TestCase
 
         $this->assertEquals('New Value', Setting::getByKey('new_setting'));
     }
+
+    public function test_env_only_tenant_settings_are_ignored_when_submitted_by_an_old_form(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->put('/settings', [
+                'settings' => [
+                    [
+                        'key' => 'tenant_app_url',
+                        'value' => 'http://127.0.0.1:8001',
+                    ],
+                    [
+                        'key' => 'tenant_app_api_token',
+                        'value' => 'stale-token-from-old-form',
+                    ],
+                    [
+                        'key' => 'app_name',
+                        'value' => 'Updated Name',
+                    ],
+                ],
+            ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        $this->assertSame('Updated Name', Setting::getByKey('app_name'));
+        $this->assertNull(Setting::getByKey('tenant_app_url'));
+        $this->assertNull(Setting::getByKey('tenant_app_api_token'));
+    }
 }

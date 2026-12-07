@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
 use App\Support\TenantAppUrl;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
@@ -31,48 +30,19 @@ class TenantAppApiService
 
     public function __construct()
     {
-        // Try to get from settings first, then fallback to config/env
-        try {
-            $this->baseUrl = TenantAppUrl::normalize(
-                Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url')
-            );
+        $this->baseUrl = TenantAppUrl::normalize(config('services.tenant_app.url'));
+        $this->apiToken = config('services.tenant_app.api_token') ?: null;
 
-            $this->apiToken = Setting::getByKey('tenant_app_api_token')
-                ?: config('services.tenant_app.api_token') ?: null;
-
-            $timeoutRaw = (int) (Setting::getByKey('tenant_app_timeout')
-                ?: config('services.tenant_app.timeout', 30));
-            $this->timeout = min((int) config('services.tenant_app.timeout_max_cap', 15), $timeoutRaw);
-
-            $this->connectTimeout = (int) config('services.tenant_app.connect_timeout', 5);
-
-            $this->retryAttempts = (int) (Setting::getByKey('tenant_app_retry_attempts')
-                ?: config('services.tenant_app.retry_attempts', 2));
-
-            $this->retryDelayMs = (int) config('services.tenant_app.retry_delay_ms', 250);
-            $this->downTtlSeconds = (int) config('services.tenant_app.down_ttl_seconds', 60);
-
-            $this->dashboardTimeout = min(
-                (int) config('services.tenant_app.dashboard_timeout', 8),
-                $this->timeout
-            );
-        } catch (\Exception $e) {
-            // Fallback to config/env if settings table doesn't exist
-            $this->baseUrl = TenantAppUrl::normalize(config('services.tenant_app.url'));
-            $this->apiToken = config('services.tenant_app.api_token') ?: null;
-
-            $timeoutRaw = (int) config('services.tenant_app.timeout', 30);
-            $this->timeout = min((int) config('services.tenant_app.timeout_max_cap', 15), $timeoutRaw);
-
-            $this->connectTimeout = (int) config('services.tenant_app.connect_timeout', 5);
-            $this->retryAttempts = (int) config('services.tenant_app.retry_attempts', 2);
-            $this->retryDelayMs = (int) config('services.tenant_app.retry_delay_ms', 250);
-            $this->downTtlSeconds = (int) config('services.tenant_app.down_ttl_seconds', 60);
-            $this->dashboardTimeout = min(
-                (int) config('services.tenant_app.dashboard_timeout', 8),
-                $this->timeout
-            );
-        }
+        $timeoutRaw = (int) config('services.tenant_app.timeout', 30);
+        $this->timeout = min((int) config('services.tenant_app.timeout_max_cap', 15), $timeoutRaw);
+        $this->connectTimeout = (int) config('services.tenant_app.connect_timeout', 5);
+        $this->retryAttempts = (int) config('services.tenant_app.retry_attempts', 2);
+        $this->retryDelayMs = (int) config('services.tenant_app.retry_delay_ms', 250);
+        $this->downTtlSeconds = (int) config('services.tenant_app.down_ttl_seconds', 60);
+        $this->dashboardTimeout = min(
+            (int) config('services.tenant_app.dashboard_timeout', 8),
+            $this->timeout
+        );
     }
 
     protected function downCacheKey(): string
@@ -113,7 +83,7 @@ class TenantAppApiService
         if (! $this->apiToken) {
             return [
                 'success' => false,
-                'error' => 'API token is not configured. Set it in Admin → Settings.',
+                'error' => 'API token is not configured. Set TENANT_APP_API_TOKEN in .env.',
                 'status' => 500,
             ];
         }
@@ -593,6 +563,11 @@ class TenantAppApiService
     public function updateFeatureFlag(int $id, array $data): array
     {
         return $this->request('PUT', "feature-flags/{$id}", $data);
+    }
+
+    public function deleteFeatureFlag(int $id): array
+    {
+        return $this->request('DELETE', "feature-flags/{$id}");
     }
 
     // System Monitoring

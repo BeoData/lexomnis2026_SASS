@@ -53,9 +53,7 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'stripePublicKey' => config('services.stripe.key'),
-            'tenantAppUrl' => TenantAppUrl::normalize(
-                Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url')
-            ),
+            'tenantAppUrl' => TenantAppUrl::normalize(config('services.tenant_app.url')),
             'flash' => [
                 'message' => $request->session()->get('message'),
                 'success' => $request->session()->get('success'),

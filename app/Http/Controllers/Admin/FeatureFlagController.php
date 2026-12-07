@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\TenantAppApiService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class FeatureFlagController extends Controller
 {
@@ -18,18 +19,35 @@ class FeatureFlagController extends Controller
     public function index(Request $request)
     {
         $filters = $request->only(['tenant_id', 'is_active', 'search']);
-        $response = $this->apiService->getFeatureFlags($filters);
+        $apiFilters = [];
+
+        if ($request->filled('tenant_id')) {
+            $apiFilters['firm_id'] = (int) $request->input('tenant_id');
+        }
+
+        if ($request->has('is_active') && $request->input('is_active') !== '') {
+            $apiFilters['enabled'] = $request->boolean('is_active');
+        }
+
+        $response = $this->apiService->getFeatureFlags($apiFilters);
 
         if (!$response['success']) {
             return back()->withErrors(['error' => $response['error'] ?? 'Failed to fetch feature flags']);
         }
 
-        // API returns direct collection (not paginated)
-        $featureFlags = is_array($response['data']) && isset($response['data']['data']) 
-            ? $response['data']['data'] 
-            : (is_array($response['data']) ? $response['data'] : []);
+        $featureFlags = collect($response['data'] ?? [])
+            ->filter(function (array $flag) use ($request): bool {
+                $search = trim((string) $request->input('search', ''));
 
-        return view('admin.feature-flags.index', [
+                return $search === ''
+                    || str_contains(strtolower((string) ($flag['name'] ?? '')), strtolower($search))
+                    || str_contains(strtolower((string) ($flag['key'] ?? '')), strtolower($search));
+            })
+            ->map(fn (array $flag): array => $this->normalizeFlag($flag))
+            ->values()
+            ->all();
+
+        return Inertia::render('FeatureFlags/Index', [
             'featureFlags' => $featureFlags,
             'pagination' => [],
             'filters' => $filters,
@@ -38,7 +56,7 @@ class FeatureFlagController extends Controller
 
     public function create()
     {
-        return view('admin.feature-flags.create');
+        return Inertia::render('FeatureFlags/Create');
     }
 
     public function store(Request $request)
@@ -87,8 +105,8 @@ class FeatureFlagController extends Controller
             return back()->withErrors(['error' => 'Feature flag not found']);
         }
 
-        return view('admin.feature-flags.show', [
-            'featureFlag' => $featureFlag,
+        return Inertia::render('FeatureFlags/Show', [
+            'featureFlag' => $this->normalizeFlag($featureFlag),
         ]);
     }
 
@@ -106,8 +124,8 @@ class FeatureFlagController extends Controller
             return back()->withErrors(['error' => 'Feature flag not found']);
         }
 
-        return view('admin.feature-flags.edit', [
-            'featureFlag' => $featureFlag,
+        return Inertia::render('FeatureFlags/Edit', [
+            'featureFlag' => $this->normalizeFlag($featureFlag),
         ]);
     }
 
@@ -136,7 +154,7 @@ class FeatureFlagController extends Controller
         if (isset($validated['is_active'])) {
             $apiData['enabled'] = $validated['is_active'];
         }
-        if (isset($validated['tenant_id'])) {
+        if (array_key_exists('tenant_id', $validated)) {
             $apiData['firm_id'] = $validated['tenant_id'];
             $apiData['is_global'] = empty($validated['tenant_id']);
         }
@@ -156,7 +174,21 @@ class FeatureFlagController extends Controller
 
     public function destroy(string $id)
     {
-        // Note: API might not support DELETE, check TenantAppApiService
-        return back()->withErrors(['error' => 'Delete not implemented yet']);
+        $response = $this->apiService->deleteFeatureFlag((int) $id);
+
+        if (! $response['success']) {
+            return back()->withErrors(['error' => $response['error'] ?? 'Failed to delete feature flag']);
+        }
+
+        return redirect()->route('feature-flags.index')
+            ->with('success', 'Feature flag deleted successfully');
+    }
+
+    private function normalizeFlag(array $flag): array
+    {
+        $flag['is_active'] = (bool) ($flag['enabled'] ?? $flag['is_active'] ?? false);
+        $flag['tenant_id'] = $flag['firm_id'] ?? $flag['tenant_id'] ?? null;
+
+        return $flag;
     }
 }

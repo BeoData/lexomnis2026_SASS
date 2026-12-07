@@ -4,22 +4,23 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\TenantAppApiService;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Http;
 use Inertia\Inertia;
 
 class SettingsController extends Controller
 {
-    public function index()
+    public function index(TenantAppApiService $apiService)
     {
         $groups = [
-            'api' => Setting::where('group', 'api')->get(),
+            'api' => Setting::where('group', 'api')
+                ->whereNotIn('key', ['tenant_app_url', 'tenant_app_api_token'])
+                ->get(),
             'general' => Setting::where('group', 'general')->get(),
         ];
 
         // Check API connection status
-        $apiConnectionStatus = $this->checkApiConnection();
+        $apiConnectionStatus = $this->checkApiConnection($apiService);
 
         return Inertia::render('Settings/Index', [
             'groups' => $groups,
@@ -35,21 +36,11 @@ class SettingsController extends Controller
             'settings.*.value' => 'nullable',
         ]);
 
-        // Additional validation for API settings
-        foreach ($validated['settings'] as $settingData) {
-            if ($settingData['key'] === 'tenant_app_url' && !empty($settingData['value'])) {
-                if (!filter_var($settingData['value'], FILTER_VALIDATE_URL)) {
-                    return redirect()->back()
-                        ->withErrors(['settings' => 'Invalid URL format for Tenant App URL.']);
-                }
-            }
-            if ($settingData['key'] === 'tenant_app_api_token' && empty($settingData['value'])) {
-                return redirect()->back()
-                    ->withErrors(['settings' => 'API Token is required.']);
-            }
-        }
+        $envOnlyKeys = ['tenant_app_url', 'tenant_app_api_token'];
+        $settings = collect($validated['settings'])
+            ->reject(fn (array $settingData) => in_array($settingData['key'], $envOnlyKeys, true));
 
-        foreach ($validated['settings'] as $settingData) {
+        foreach ($settings as $settingData) {
             $key = $settingData['key'];
             $value = $settingData['value'] ?? '';
 
@@ -62,156 +53,41 @@ class SettingsController extends Controller
                 $existing->type ?? 'string',
                 $existing->group ?? 'general',
                 $existing->description ?? null,
-                $existing->is_encrypted ?? ($key === 'tenant_app_api_token')
+                $existing->is_encrypted ?? false
             );
-        }
-
-        // Clear config cache if API settings changed
-        if (isset($validated['settings'])) {
-            $apiKeys = ['tenant_app_url', 'tenant_app_api_token', 'tenant_app_timeout', 'tenant_app_retry_attempts'];
-            $hasApiChanges = collect($validated['settings'])->contains(function ($setting) use ($apiKeys) {
-                return in_array($setting['key'], $apiKeys);
-            });
-
-            if ($hasApiChanges) {
-                // Update .env file or config cache
-                $this->updateEnvFile($validated['settings']);
-            }
         }
 
         return redirect()->route('settings.index')
             ->with('success', 'Settings updated successfully');
     }
 
-    protected function updateEnvFile(array $settings)
-    {
-        $envPath = base_path('.env');
-
-        if (!file_exists($envPath)) {
-            return;
-        }
-
-        $envContent = file_get_contents($envPath);
-
-        foreach ($settings as $setting) {
-            $key = strtoupper($setting['key']);
-            $value = $setting['value'] ?? '';
-
-            // Map setting keys to env keys
-            $envKey = match ($setting['key']) {
-                'tenant_app_url' => 'TENANT_APP_URL',
-                'tenant_app_api_token' => 'TENANT_APP_API_TOKEN',
-                'tenant_app_timeout' => 'TENANT_APP_TIMEOUT',
-                'tenant_app_retry_attempts' => 'TENANT_APP_RETRY_ATTEMPTS',
-                default => null,
-            };
-
-            if ($envKey) {
-                // Replace or add env variable
-                if (preg_match("/^{$envKey}=.*/m", $envContent)) {
-                    $envContent = preg_replace("/^{$envKey}=.*/m", "{$envKey}={$value}", $envContent);
-                } else {
-                    $envContent .= "\n{$envKey}={$value}";
-                }
-            }
-        }
-
-        file_put_contents($envPath, $envContent);
-    }
-
-    /**
-     * Test API connection
-     */
-    public function testConnection(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'url' => 'required|url',
-            'token' => 'required|string',
-        ]);
-
-        try {
-            $url = rtrim($validated['url'], '/') . '/api/admin/system/health';
-            $token = $validated['token'];
-
-            $response = Http::timeout(10)
-                ->connectTimeout((int) config('services.tenant_app.connect_timeout', 2))
-                ->withHeaders([
-                    'Authorization' => 'Bearer ' . $token,
-                    'Accept' => 'application/json',
-                ])
-                ->get($url);
-
-            if ($response->successful()) {
-                return response()->json([
-                    'success' => true,
-                    'status' => $response->status(),
-                    'message' => 'Connection successful!',
-                    'data' => $response->json(),
-                ]);
-            }
-
-            return response()->json([
-                'success' => false,
-                'status' => $response->status(),
-                'message' => $response->json()['message'] ?? 'Connection failed',
-                'data' => $response->json(),
-            ], $response->status());
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Connection error: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
     /**
      * Check API connection status using current settings
      */
-    protected function checkApiConnection(): array
+    protected function checkApiConnection(TenantAppApiService $apiService): array
     {
-        try {
-            $url = Setting::getByKey('tenant_app_url');
-            $token = Setting::getByKey('tenant_app_api_token');
+        $response = $apiService->getSystemHealth();
 
-            if (!$url || !$token) {
-                return [
-                    'connected' => false,
-                    'status' => 'not_configured',
-                    'message' => 'API URL or Token not configured',
-                ];
-            }
-
-            $apiUrl = rtrim($url, '/') . '/api/admin/system/health';
-
-            $response = Http::timeout(5)
-                ->connectTimeout((int) config('services.tenant_app.connect_timeout', 2))
-                ->withHeaders([
-                    'Authorization' => 'Bearer ' . $token,
-                    'Accept' => 'application/json',
-                ])
-                ->get($apiUrl);
-
-            if ($response->successful()) {
-                return [
-                    'connected' => true,
-                    'status' => 'connected',
-                    'message' => 'API connection successful',
-                ];
-            }
-
+        if ($response['success'] ?? false) {
             return [
-                'connected' => false,
-                'status' => 'disconnected',
-                'message' => $response->json()['message'] ?? 'Connection failed',
-            ];
-
-        } catch (\Exception $e) {
-            return [
-                'connected' => false,
-                'status' => 'error',
-                'message' => $e->getMessage(),
+                'connected' => true,
+                'status' => 'connected',
+                'message' => 'API connection successful',
             ];
         }
+
+        if (($response['error'] ?? null) === 'API token is not configured. Set TENANT_APP_API_TOKEN in .env.') {
+            return [
+                'connected' => false,
+                'status' => 'not_configured',
+                'message' => $response['error'],
+            ];
+        }
+
+        return [
+            'connected' => false,
+            'status' => 'disconnected',
+            'message' => $response['error'] ?? 'Connection failed',
+        ];
     }
 }

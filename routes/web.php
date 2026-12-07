@@ -96,7 +96,6 @@ Route::middleware(['auth', 'superadmin'])->group(function () {
     Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('index');
         Route::put('/', [App\Http\Controllers\Admin\SettingsController::class, 'update'])->name('update');
-        Route::post('/test-connection', [App\Http\Controllers\Admin\SettingsController::class, 'testConnection'])->name('test-connection');
         
         // Roles & Permissions System Overview
         Route::get('/system/roles-permissions', [App\Http\Controllers\Admin\RolesPermissionsController::class, 'index'])->name('system.roles-permissions');
@@ -135,6 +134,7 @@ Route::middleware(['auth', 'superadmin'])->group(function () {
         Route::get('/{id}', [App\Http\Controllers\Admin\FeatureFlagController::class, 'show'])->name('show');
         Route::get('/{id}/edit', [App\Http\Controllers\Admin\FeatureFlagController::class, 'edit'])->name('edit');
         Route::put('/{id}', [App\Http\Controllers\Admin\FeatureFlagController::class, 'update'])->name('update');
+        Route::delete('/{id}', [App\Http\Controllers\Admin\FeatureFlagController::class, 'destroy'])->name('destroy');
     });
 
     // Audit Logs & Security

@@ -26,7 +26,7 @@ class ClientDashboardController extends Controller
     public function dashboard()
     {
         $user = Auth::user();
-        $tenantAppUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
+        $tenantAppUrl = config('services.tenant_app.url');
 
         $subscription = null;
         $invoices = [];
@@ -146,7 +146,7 @@ class ClientDashboardController extends Controller
     public function subscription()
     {
         $user = Auth::user();
-        $tenantAppUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
+        $tenantAppUrl = config('services.tenant_app.url');
 
         $subscription = null;
         $plans = [];

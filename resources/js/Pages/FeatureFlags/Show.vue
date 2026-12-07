@@ -13,12 +13,21 @@
 
                 <div class="flex justify-between items-center mb-6">
                     <h1 class="text-3xl font-bold text-gray-900">{{ featureFlag.name }}</h1>
-                    <Link
-                        :href="route('feature-flags.edit', featureFlag.id)"
-                        class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded"
-                    >
-                        Edit
-                    </Link>
+                    <div class="flex gap-2">
+                        <Link
+                            :href="route('feature-flags.edit', featureFlag.id)"
+                            class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded"
+                        >
+                            Edit
+                        </Link>
+                        <button
+                            type="button"
+                            @click="removeFeatureFlag"
+                            class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded"
+                        >
+                            Delete
+                        </button>
+                    </div>
                 </div>
 
                 <div class="bg-white shadow rounded-lg p-6">
@@ -74,7 +83,7 @@
 
 <script setup>
 import AuthenticatedLayout from '@/Pages/Layouts/AuthenticatedLayout.vue';
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { useRoute } from '@/composables/useRoute';
 
 const { route } = useRoute();
@@ -89,6 +98,14 @@ const props = defineProps({
 const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleString();
+};
+
+const removeFeatureFlag = () => {
+    if (!window.confirm('Delete this feature flag?')) {
+        return;
+    }
+
+    router.delete(route('feature-flags.destroy', props.featureFlag.id));
 };
 </script>
 

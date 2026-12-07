@@ -12,25 +12,8 @@ class SettingsSeeder extends Seeder
      */
     public function run(): void
     {
-        // API Settings
-        Setting::set(
-            'tenant_app_url',
-            env('TENANT_APP_URL', 'http://localhost:8000'),
-            'string',
-            'api',
-            'Tenant App API Base URL',
-            false
-        );
-
-        Setting::set(
-            'tenant_app_api_token',
-            env('TENANT_APP_API_TOKEN', '82230dc5542da7c9e0cc84239dfa78ec3daaf2ad0b2f0e110fd7049b42389353'),
-            'string',
-            'api',
-            'API Token for Tenant App authentication (encrypted)',
-            true
-        );
-
+        // Tenant App URL and API token are deployment secrets and belong in .env.
+        // Only non-secret request tuning remains editable in Settings.
         Setting::set(
             'tenant_app_timeout',
             env('TENANT_APP_TIMEOUT', '10'),

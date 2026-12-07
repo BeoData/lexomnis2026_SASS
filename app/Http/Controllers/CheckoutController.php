@@ -20,7 +20,7 @@ class CheckoutController extends Controller
     public function index(Request $request, $plan)
     {
         if ($request->user()->isClient() && $request->boolean('schedule') && ctype_digit((string) $plan)) {
-            $coreUrl = TenantAppUrl::normalize(Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url'));
+            $coreUrl = TenantAppUrl::normalize(config('services.tenant_app.url'));
             $url = rtrim($coreUrl, '/').'/plans/schedule/'.$plan;
 
             return $request->header('X-Inertia') ? Inertia::location($url) : redirect()->away($url);

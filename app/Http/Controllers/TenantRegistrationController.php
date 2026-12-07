@@ -163,8 +163,8 @@ class TenantRegistrationController extends Controller
 
         try {
             // Call public API endpoint
-            $baseUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
-            $apiToken = Setting::getByKey('tenant_app_api_token') ?: config('services.tenant_app.api_token');
+            $baseUrl = config('services.tenant_app.url');
+            $apiToken = config('services.tenant_app.api_token');
 
             $baseUrl = TenantAppUrl::normalize($baseUrl);
             $apiUrl = "{$baseUrl}/api/public/tenants/register";
@@ -292,8 +292,8 @@ class TenantRegistrationController extends Controller
     public function verifyEmail(string $token)
     {
         try {
-            $baseUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
-            $apiToken = Setting::getByKey('tenant_app_api_token') ?: config('services.tenant_app.api_token');
+            $baseUrl = config('services.tenant_app.url');
+            $apiToken = config('services.tenant_app.api_token');
             $baseUrl = TenantAppUrl::normalize($baseUrl);
             $apiUrl = "{$baseUrl}/api/public/tenants/verify-email";
 
@@ -364,7 +364,7 @@ class TenantRegistrationController extends Controller
             }
         }
 
-        $tenantAppUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
+        $tenantAppUrl = config('services.tenant_app.url');
 
         return Inertia::render('TenantRegistration/Success', [
             'tenantAppUrl' => TenantAppUrl::normalize($tenantAppUrl),
@@ -383,8 +383,8 @@ class TenantRegistrationController extends Controller
         ]);
 
         try {
-            $baseUrl = Setting::getByKey('tenant_app_url') ?: config('services.tenant_app.url');
-            $apiToken = Setting::getByKey('tenant_app_api_token') ?: config('services.tenant_app.api_token');
+            $baseUrl = config('services.tenant_app.url');
+            $apiToken = config('services.tenant_app.api_token');
             $baseUrl = TenantAppUrl::normalize($baseUrl);
             $apiUrl = "{$baseUrl}/api/public/tenants/resend-verification";
 
